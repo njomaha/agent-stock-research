@@ -8,6 +8,7 @@ Each stage is wrapped so a single data-source hiccup degrades gracefully
 import logging
 
 from data_sources.base import AgentContext, FilingSource, FundamentalsSource, SectorSource, SentimentSource, TranscriptSource, LLMClient
+from llm.qwen_client import QwenLLMClient
 from models import (
     AnalystSentiment,
     EarningsTrajectory,
@@ -16,7 +17,7 @@ from models import (
     StockResearchReport,
     ValuationProfile,
 )
-from pipeline import hooks, loops
+from pipeline import hooks, loops, decision_engine
 from subagents import (
     analyst_sentiment,
     earnings_margin_trajectory,
@@ -38,6 +39,7 @@ class StockResearchAgent:
         sentiment_source: SentimentSource,
         transcript_source: TranscriptSource,
         llm_client: LLMClient,
+        qwen_client: QwenLLMClient = None,
     ):
         self._filing_source = filing_source
         self._fundamentals_source = fundamentals_source
@@ -45,6 +47,7 @@ class StockResearchAgent:
         self._sentiment_source = sentiment_source
         self._transcript_source = transcript_source
         self._llm_client = llm_client
+        self._qwen_client = qwen_client or QwenLLMClient()
 
     def _stage(self, ctx: AgentContext, label: str, fn, default):
         try:
@@ -105,12 +108,17 @@ class StockResearchAgent:
             AnalystSentiment(ticker=ticker),
         )
 
-        # aggregate_signals -> confidence_loop -> decision_threshold
+        # aggregate_signals -> confidence_loop -> qwen decision engine
         composite = hooks.aggregate_signals(risk_profile, risk_deltas, earnings, sector, valuation, sentiment)
         composite, confidence_note = loops.confidence_loop(composite, ctx)
         if confidence_note:
             ctx.warnings.append(confidence_note)
-        recommendation = hooks.decision_threshold(composite)
+        recommendation = decision_engine.generate_recommendation_with_qwen(
+            ticker=ticker,
+            fiscal_year=fiscal_year,
+            composite=composite,
+            llm_client=self._qwen_client,
+        )
 
         return StockResearchReport(
             ticker=ticker,

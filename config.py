@@ -1,13 +1,17 @@
 """Central configuration: model names, weights, thresholds, HTTP identity."""
 import os
 
-# --- LLM (Alibaba Cloud DashScope - Qwen models) ---
+# --- LLM Models ---
+# Primary: Alibaba Cloud DashScope - Qwen models (used for decision engine and analysis)
 QWEN_MODEL = os.environ.get("STOCK_AGENT_MODEL", "qwen-turbo")
 DASHSCOPE_API_KEY = os.environ.get("DASHSCOPE_API_KEY", "sk-2921d931b0a24451bed94ddfee6a753c")
 DASHSCOPE_BASE_URL = os.environ.get(
     "DASHSCOPE_BASE_URL",
     "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 )
+
+# Secondary: Anthropic Claude (used for risk extraction and legacy compatibility)
+ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022")
 
 # --- SEC EDGAR ---
 # SEC requires a descriptive User-Agent with contact info on every request.
