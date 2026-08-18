@@ -14,15 +14,17 @@ pip install -r requirements.txt
 
 Environment variables:
 
-- `ANTHROPIC_API_KEY` — required. Used only for extracting/categorizing
-  unstructured 10-K/10-Q risk-factor text and summarizing news sentiment for
-  the confidence loop. All numeric analysis (margins, deltas, multiples,
-  benchmarking, weighting, thresholds) is deterministic Python — no LLM in
-  that path.
+- `ANTHROPIC_API_KEY` — required. Used for extracting/categorizing
+  unstructured 10-K/10-Q risk-factor text and summarizing news sentiment in
+  the confidence loop.
+- `DASHSCOPE_API_KEY` — optional. Used by the Qwen-based decision engine to
+  generate Buy/Hold/Sell recommendations with financial analysis. Falls back
+  to threshold-based logic if unavailable.
 - `SEC_EDGAR_USER_AGENT` — recommended. SEC requires a descriptive
   User-Agent with contact info on every request, e.g.
   `"Your Name your@email.com"`. Falls back to a placeholder if unset.
-- `STOCK_AGENT_MODEL` — optional, overrides the default Claude model.
+- `STOCK_AGENT_MODEL` — optional, overrides the default Qwen model
+  (default: `qwen-turbo`).
 
 ## Usage
 
@@ -37,6 +39,24 @@ momentum (revenue/margin/EPS trends + quality flags), sector positioning
 buy/accumulate/hold/downgrade recommendation with confidence and key
 drivers. A JSON report is always written to `reports/<TICKER>_<YEAR>.json`.
 
+## Decision Engine
+
+The system generates Buy/Accumulate/Hold/Downgrade recommendations using a
+Qwen LLM (via Alibaba DashScope) that analyzes the composite signal from six
+weighted factors:
+
+- **Earnings Momentum** (25%) — Revenue growth, margin expansion, quality
+- **Sector Positioning** (20%) — Over/under-performance vs. peers
+- **Valuation** (20%) — P/E, FCF yield, debt ratios
+- **Risk Profile** (15%) — Baseline risk from 10-K filing
+- **Risk Trend** (10%) — Quarterly risk changes from 10-Q
+- **Analyst Sentiment** (10%) — Consensus rating from research community
+
+The Qwen LLM provides conviction level and risk assessment; if unavailable,
+the system falls back to deterministic threshold-based logic. See
+`docs/DECISION_ENGINE.md` for detailed architecture and `docs/DECISION_ENGINE_IMPLEMENTATION.md`
+for implementation guide.
+
 ## Architecture
 
 ```
@@ -48,14 +68,16 @@ data_sources/            pluggable data providers (Protocols in base.py)
   yfinance_source.py       yfinance: prices, fundamentals, sector peers, analyst data
   xbrl_utils.py             XBRL fact-picking helpers (duration filtering etc.)
   text_utils.py             HTML->text, Item 1A section extraction
-llm/client.py             thin Anthropic wrapper (extract_json), used only
-                            by the two risk subagents + confidence_loop
+llm/
+  client.py                 thin Anthropic wrapper (extract_json) for risk extraction
+  qwen_client.py            Qwen/DashScope client for LLM-based decision engine
 subagents/                one run(ctx, ...) function per subagent (a-f)
 pipeline/
   hooks.py                 post_extract_earnings_10k/10q, post_sector_benchmark,
-                            aggregate_signals, decision_threshold
+                            aggregate_signals
   loops.py                  earnings_quality_loop, sector_benchmark_loop,
                              maturity_mismatch_loop, confidence_loop
+  decision_engine.py         Qwen-based Buy/Hold/Sell recommendation engine
   orchestrator.py            StockResearchAgent: wires it all together
 output/formatter.py       console + JSON rendering
 ```
