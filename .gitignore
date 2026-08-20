@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 reports/
 .env
+
+# Configuration files with sensitive data (API keys, credentials)
+config.py
+test_config.py
+settings.local.json

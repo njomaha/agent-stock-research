@@ -4,7 +4,7 @@ import os
 # --- LLM Models ---
 # Primary: Alibaba Cloud DashScope - Qwen models (used for decision engine and analysis)
 QWEN_MODEL = os.environ.get("STOCK_AGENT_MODEL", "qwen-turbo")
-DASHSCOPE_API_KEY = os.environ.get("DASHSCOPE_API_KEY", "sk-2921d931b0a24451bed94ddfee6a753c")
+DASHSCOPE_API_KEY = os.environ.get("DASHSCOPE_API_KEY")  # Set via environment variable
 DASHSCOPE_BASE_URL = os.environ.get(
     "DASHSCOPE_BASE_URL",
     "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
